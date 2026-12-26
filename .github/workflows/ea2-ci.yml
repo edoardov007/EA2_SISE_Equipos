@@ -1,0 +1,86 @@
+name: EA2 SISE Equipos CI-CD
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Package Lambda
+        run: |
+          python scripts/pack.py
+          python scripts/check_zip.py
+      - name: Start FLOCI emulator
+        run: docker compose up -d floci
+      - name: Wait for FLOCI
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:14566/_localstack/health >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          docker compose logs floci
+          exit 1
+      - name: Terraform init, validate and plan
+        env:
+          TF_VAR_floci_endpoint: http://localhost:14566
+        run: |
+          terraform -chdir=infra init -input=false
+          terraform -chdir=infra fmt -check -recursive
+          terraform -chdir=infra validate
+          terraform -chdir=infra plan -input=false -out=ea2.tfplan
+      - name: Apply infrastructure
+        env:
+          TF_VAR_floci_endpoint: http://localhost:14566
+        run: terraform -chdir=infra apply -input=false -auto-approve ea2.tfplan
+      - name: Generate runtime configuration
+        run: |
+          terraform -chdir=infra output -json > terraform-output.json
+          python - <<'PY'
+          import json
+          d=json.load(open('terraform-output.json'))
+          open('.env','w').write('API_BASE_URL='+d['api_url_container']['value']+'\n')
+          open('local-output.json','w').write(json.dumps({k:v['value'] for k,v in d.items()},indent=2))
+          PY
+      - name: Build and start frontend
+        run: docker compose up -d --build frontend
+      - name: HTTP smoke tests
+        run: python scripts/smoke.py "$(python -c "import json;print(json.load(open('local-output.json'))['api_url_host'])")"
+      - name: Archive Lambda ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-function-${{ github.sha }}
+          path: dist/function.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save diagnostic logs
+        if: always()
+        run: docker compose logs --no-color > compose.log || true
+      - name: Archive deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ea2-run-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            compose.log
+            local-output.json
+            terraform-output.json
+            dist/function.zip
+          if-no-files-found: ignore
+          retention-days: 14

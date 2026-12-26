@@ -1,0 +1,11 @@
+.git
+.github
+.terraform
+**/__pycache__
+**/*.pyc
+.venv
+.env
+*.tfstate*
+*.tfplan
+dist
+evidencias

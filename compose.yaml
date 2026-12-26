@@ -1,0 +1,44 @@
+name: ea2-sise-equipos
+services:
+  floci:
+    image: localstack/localstack:3.8
+    container_name: ea2-floci
+    ports:
+      - "14566:4566"
+    environment:
+      SERVICES: dynamodb,iam,lambda,apigateway,sts,logs
+      DEBUG: "0"
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      LAMBDA_DOCKER_NETWORK: ea2-sise-equipos
+    volumes:
+      - floci_data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [ea2net]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "curl -fsS http://localhost:4566/_localstack/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sise-equipos-frontend:ea2
+    container_name: ea2-frontend
+    ports:
+      - "18088:8080"
+    environment:
+      PORT: "8080"
+      API_BASE_URL: ${API_BASE_URL:-}
+    depends_on:
+      floci:
+        condition: service_healthy
+    networks: [ea2net]
+networks:
+  ea2net:
+    name: ea2-sise-equipos
+volumes:
+  floci_data:
+    name: ea2-floci-data

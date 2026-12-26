@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sise-equipos-config
+  namespace: sise-equipos
+data:
+  PORT: "8080"
+  API_BASE_URL: "__API_BASE_URL__"

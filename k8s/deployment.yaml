@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sise-equipos-frontend
+  namespace: sise-equipos
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sise-equipos-frontend
+  template:
+    metadata:
+      labels:
+        app: sise-equipos-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: sise-equipos-frontend:ea2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: sise-equipos-config
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 300m, memory: 256Mi }
