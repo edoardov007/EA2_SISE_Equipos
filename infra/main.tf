@@ -17,7 +17,7 @@ resource "aws_dynamodb_table" "prestamos" {
 resource "aws_iam_role" "lambda_exec" {
   name = "ea2-sise-lambda-role"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17",
+    Version   = "2012-10-17",
     Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
@@ -28,8 +28,8 @@ resource "aws_iam_role_policy" "lambda_data_access" {
   policy = jsonencode({
     Version = "2012-10-17",
     Statement = [{
-      Effect = "Allow",
-      Action = ["dynamodb:GetItem", "dynamodb:PutItem"],
+      Effect   = "Allow",
+      Action   = ["dynamodb:GetItem", "dynamodb:PutItem"],
       Resource = aws_dynamodb_table.prestamos.arn
     }]
   })
@@ -41,8 +41,8 @@ resource "aws_iam_role_policy" "lambda_logs" {
   policy = jsonencode({
     Version = "2012-10-17",
     Statement = [{
-      Effect = "Allow",
-      Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      Effect   = "Allow",
+      Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = "arn:aws:logs:*:*:log-group:/aws/lambda/${var.lambda_name}:*"
     }]
   })
@@ -88,9 +88,9 @@ resource "aws_api_gateway_resource" "prestamo_id" {
 
 locals {
   routes = {
-    health_get = { resource_id = aws_api_gateway_resource.health.id, method = "GET" }
+    health_get     = { resource_id = aws_api_gateway_resource.health.id, method = "GET" }
     prestamos_post = { resource_id = aws_api_gateway_resource.prestamos.id, method = "POST" }
-    prestamo_get = { resource_id = aws_api_gateway_resource.prestamo_id.id, method = "GET" }
+    prestamo_get   = { resource_id = aws_api_gateway_resource.prestamo_id.id, method = "GET" }
   }
 }
 resource "aws_api_gateway_method" "routes" {
